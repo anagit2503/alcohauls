@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { Clock, Truck, ArrowCounterClockwise } from '@phosphor-icons/react'
 import { getCategory, formatPrice, isAvailable, MIN_ORDER, DELIVERY_FEE } from '@/lib/products'
-import { getAllProducts, toCard, toDetail, availableFirst, usingSquare, REVALIDATE } from '@/lib/catalog'
+import { getAllProducts, getProductPage, toCard, toDetail, availableFirst, usingSquare, PRODUCT_REVALIDATE } from '@/lib/catalog'
 import { useCartStore } from '@/store/cartStore'
 import { ProductImage } from '@/components/Bottle'
 import Rating from '@/components/Rating'
@@ -126,12 +126,13 @@ export async function getStaticPaths() {
 }
 
 export async function getStaticProps({ params }) {
-  const all = await getAllProducts()
-  const product = all.find((p) => p.slug === params.slug)
-  if (!product) return { notFound: true, revalidate: REVALIDATE }
-  const related = availableFirst(all.filter((p) => p.category === product.category && p.id !== product.id)).slice(0, 4)
+  const page = await getProductPage(params.slug)
+  // An unknown slug stays a 404 for a day, so bots probing made-up links cost almost nothing.
+  if (!page) return { notFound: true, revalidate: 86400 }
+  if (page.redirect) return { redirect: { destination: page.redirect, permanent: true } }
+  const related = availableFirst(page.others.filter((p) => p.id !== page.product.id)).slice(0, 4)
   return {
-    props: { product: toDetail(product), related: related.map(toCard) },
-    revalidate: REVALIDATE,
+    props: { product: toDetail(page.product), related: related.map(toCard) },
+    revalidate: PRODUCT_REVALIDATE,
   }
 }
